@@ -1,0 +1,380 @@
+bash
+
+cat /mnt/user-data/outputs/index-firebase.html
+Sortie
+
+<!DOCTYPE html>
+<html lang="fr">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover">
+    <meta name="apple-mobile-web-app-capable" content="yes">
+    <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+    <link rel="manifest" href="/djouk-express/manifest.json">
+    <meta name="theme-color" content="#f97316">
+    <title>DJOUK EXPRESS - Firebase Sync</title>
+    <style>
+        * {
+            margin: 0;
+            padding: 0;
+            box-sizing: border-box;
+        }
+
+        html, body {
+            height: 100%;
+            background: #0d1117;
+            color: #e6edf3;
+            font-family: 'Courier New', monospace;
+        }
+
+        body {
+            padding-bottom: 400px;
+        }
+
+        .container {
+            max-width: 600px;
+            margin: 0 auto;
+        }
+
+        header {
+            background: linear-gradient(135deg, #1a2332 0%, #0d1117 100%);
+            border-bottom: 2px solid #f97316;
+            padding: 16px;
+            position: sticky;
+            top: 0;
+            z-index: 100;
+        }
+
+        header h1 {
+            font-size: 16px;
+            margin-bottom: 8px;
+        }
+
+        header .subtitle {
+            font-size: 11px;
+            color: #7d8590;
+        }
+
+        header .tag {
+            font-size: 10px;
+            color: #f97316;
+            letter-spacing: 1px;
+            margin-bottom: 4px;
+        }
+
+        .sync-status {
+            font-size: 10px;
+            padding: 4px 8px;
+            border-radius: 4px;
+            display: inline-block;
+            margin-top: 8px;
+        }
+
+        .sync-status.online {
+            background: #2ea043;
+            color: #0d1117;
+        }
+
+        .sync-status.offline {
+            background: #da3633;
+            color: #fff;
+        }
+
+        .sync-status.syncing {
+            background: #f97316;
+            color: #000;
+        }
+
+        .content {
+            padding: 16px;
+        }
+
+        .card {
+            background: #161b22;
+            border: 1px solid #30363d;
+            border-radius: 8px;
+            padding: 16px;
+            margin-bottom: 16px;
+        }
+
+        .btn {
+            background: #f97316;
+            color: #000;
+            border: none;
+            border-radius: 6px;
+            padding: 12px;
+            cursor: pointer;
+            font-weight: 700;
+            font-size: 12px;
+            width: 100%;
+            font-family: 'Courier New', monospace;
+            margin-top: 8px;
+        }
+
+        .btn:hover {
+            background: #ff9d3d;
+        }
+
+        .input-field {
+            background: #0d1117;
+            border: 1px solid #30363d;
+            border-radius: 6px;
+            color: #e6edf3;
+            padding: 10px;
+            margin-bottom: 8px;
+            font-family: 'Courier New', monospace;
+            font-size: 12px;
+            width: 100%;
+        }
+
+        .sync-info {
+            background: #0d1f2d;
+            border: 1px solid #1d3a5c;
+            border-radius: 8px;
+            padding: 12px;
+            margin-bottom: 16px;
+            font-size: 11px;
+            color: #7d8590;
+        }
+
+        .hidden {
+            display: none;
+        }
+    </style>
+</head>
+<body>
+    <header>
+        <div class="tag">■ FIREBASE SYNC</div>
+        <h1>DJOUK EXPRESS — En temps réel</h1>
+        <div class="subtitle" id="today-date"></div>
+        <div id="sync-status" class="sync-status offline">🔴 Initialisation...</div>
+    </header>
+
+    <div class="container content">
+        <div class="sync-info">
+            📡 <strong>Statut sync :</strong> <span id="sync-message">Connexion à Firebase...</span>
+            <br>🖥️ <strong>Appareil :</strong> <span id="device-id"></span>
+        </div>
+
+        <div id="auth-section" class="card">
+            <label style="font-size: 11px; color: #7d8590; display: block; margin-bottom: 8px; letter-spacing: 1px;">EMAIL (pour la sync multi-appareil)</label>
+            <input type="email" id="user-email" class="input-field" placeholder="ton@email.com">
+            <button class="btn" onclick="setupFirebase()">CONNECTER FIREBASE</button>
+        </div>
+
+        <div id="app-section" class="hidden">
+            <div class="card">
+                <h2 style="color: #f97316; margin-bottom: 12px;">Test de sync</h2>
+                <label style="font-size: 11px; color: #7d8590; display: block; margin-bottom: 8px;">Rentre une donnée de test :</label>
+                <input type="text" id="test-input" class="input-field" placeholder="ex: Essence BC-269-KY">
+                <button class="btn" onclick="addTestData()">AJOUTER</button>
+            </div>
+
+            <div class="card">
+                <h2 style="color: #f97316; margin-bottom: 12px;">Données synchronisées</h2>
+                <div id="data-list" style="font-size: 11px; color: #7d8590;"></div>
+            </div>
+
+            <div class="card">
+                <button class="btn" style="background: #da3633;" onclick="logout()">Déconnecter</button>
+            </div>
+        </div>
+    </div>
+
+    <!-- Firebase SDK -->
+    <script src="https://www.gstatic.com/firebasejs/10.7.0/firebase-app.js"></script>
+    <script src="https://www.gstatic.com/firebasejs/10.7.0/firebase-database.js"></script>
+    <script src="https://www.gstatic.com/firebasejs/10.7.0/firebase-auth.js"></script>
+
+    <script>
+        // Attendre que Firebase soit chargé
+        function waitForFirebase() {
+            if (typeof firebase === 'undefined') {
+                setTimeout(waitForFirebase, 100);
+                return;
+            }
+            initApp();
+        }
+
+        function initApp() {
+            // ⚠️ TES CLÉS FIREBASE (déjà intégrées!)
+            const firebaseConfig = {
+              apiKey: "AIzaSyBnfdcpae1pNNL_qkFxhLRHoELLr4nGtNs",
+              authDomain: "djouk-app-v3.firebaseapp.com",
+              databaseURL: "https://djouk-app-v3-default-rtdb.europe-west1.firebasedatabase.app",
+              projectId: "djouk-app-v3",
+              storageBucket: "djouk-app-v3.firebasestorage.app",
+              messagingSenderId: "619113153103",
+              appId: "1:619113153103:web:8eaedd63eb33b83e10203a"
+            };
+
+            // Initialiser Firebase
+            const app = firebase.initializeApp(firebaseConfig);
+            const db = firebase.database();
+            const auth = firebase.auth();
+
+            // État
+            let currentUser = null;
+            let deviceId = generateDeviceId();
+            let isSyncing = false;
+
+            // Générer un ID unique pour l'appareil
+            function generateDeviceId() {
+                let id = localStorage.getItem('deviceId');
+                if (!id) {
+                    id = 'device_' + Date.now() + '_' + Math.random().toString(36).substr(2, 9);
+                    localStorage.setItem('deviceId', id);
+                }
+                document.getElementById('device-id').textContent = id.substr(0, 20) + '...';
+                return id;
+            }
+
+            // Connecter à Firebase
+            async function setupFirebase() {
+                const email = document.getElementById('user-email').value.trim();
+                if (!email) {
+                    alert('Rentre un email');
+                    return;
+                }
+
+                setStatus('syncing', 'Connexion...');
+                
+                try {
+                    // Auth anonyme avec email en référence
+                    const userRef = db.ref(`users/${encodeEmail(email)}`);
+                    await userRef.update({
+                        lastDevice: deviceId,
+                        lastSeen: new Date().toISOString()
+                    });
+
+                    currentUser = email;
+                    localStorage.setItem('currentUser', email);
+                    showAppSection();
+                    loadData();
+                    setStatus('online', '✅ Connecté');
+
+                } catch (error) {
+                    setStatus('offline', '❌ Erreur: ' + error.message);
+                    alert('Erreur: ' + error.message);
+                }
+            }
+
+            // Encoder l'email pour l'utiliser comme clé
+            function encodeEmail(email) {
+                return email.replace(/\./g, '_').replace(/@/g, '_at_');
+            }
+
+            // Changer le statut de sync
+            function setStatus(status, message) {
+                const statusEl = document.getElementById('sync-status');
+                statusEl.className = 'sync-status ' + status;
+                statusEl.textContent = message;
+                document.getElementById('sync-message').textContent = message;
+            }
+
+            // Afficher la section app
+            function showAppSection() {
+                document.getElementById('auth-section').classList.add('hidden');
+                document.getElementById('app-section').classList.remove('hidden');
+            }
+
+            // Ajouter une donnée de test
+            async function addTestData() {
+                const input = document.getElementById('test-input');
+                const data = input.value.trim();
+
+                if (!data) {
+                    alert('Rentre une donnée');
+                    return;
+                }
+
+                if (!currentUser) {
+                    alert('Connecte-toi d\'abord');
+                    return;
+                }
+
+                setStatus('syncing', 'Sauvegarde...');
+
+                try {
+                    const timestamp = Date.now();
+                    const ref = db.ref(`users/${encodeEmail(currentUser)}/test_data/${timestamp}`);
+                    await ref.set({
+                        value: data,
+                        device: deviceId,
+                        created: new Date().toISOString()
+                    });
+
+                    input.value = '';
+                    loadData();
+                    setStatus('online', '✅ Synchronisé');
+
+                } catch (error) {
+                    setStatus('offline', '❌ Erreur sync');
+                    alert('Erreur: ' + error.message);
+                }
+            }
+
+            // Charger les données
+            function loadData() {
+                if (!currentUser) return;
+
+                const ref = db.ref(`users/${encodeEmail(currentUser)}/test_data`);
+                
+                ref.on('value', (snapshot) => {
+                    const list = document.getElementById('data-list');
+                    const data = snapshot.val();
+
+                    if (!data) {
+                        list.innerHTML = '<div style="text-align: center; padding: 20px;">Pas encore de données</div>';
+                        return;
+                    }
+
+                    let html = '';
+                    Object.entries(data).forEach(([key, value]) => {
+                        html += `<div style="padding: 8px; border-bottom: 1px solid #30363d;">
+                            <div><strong>${value.value}</strong></div>
+                            <div style="font-size: 10px; color: #7d8590;">
+                                ${new Date(value.created).toLocaleString('fr-FR')} • ${value.device.substr(0, 15)}...
+                            </div>
+                        </div>`;
+                    });
+
+                    list.innerHTML = html;
+                });
+            }
+
+            // Déconnecter
+            function logout() {
+                currentUser = null;
+                localStorage.removeItem('currentUser');
+                document.getElementById('auth-section').classList.remove('hidden');
+                document.getElementById('app-section').classList.add('hidden');
+                document.getElementById('user-email').value = '';
+                setStatus('offline', '🔴 Déconnecté');
+            }
+
+            // Exposer les fonctions au niveau global
+            window.setupFirebase = setupFirebase;
+            window.addTestData = addTestData;
+            window.logout = logout;
+
+            // Au chargement
+            document.getElementById('today-date').textContent = new Date().toLocaleDateString('fr-FR', { weekday: 'long', day: 'numeric', month: 'long' });
+            
+            const saved = localStorage.getItem('currentUser');
+            if (saved) {
+                currentUser = saved;
+                document.getElementById('user-email').value = saved;
+                setupFirebase();
+            }
+
+            // Écouter les changements de connexion
+            window.addEventListener('online', () => setStatus('online', '✅ Connexion rétablie'));
+            window.addEventListener('offline', () => setStatus('offline', '🔴 Pas de connexion'));
+        }
+
+        // Démarrer quand Firebase est prêt
+        waitForFirebase();
+    </script>
+</body>
+</html>
