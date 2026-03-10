@@ -1,0 +1,19 @@
+{
+  "name": "DJOUK EXPRESS",
+  "short_name": "DJOUK",
+  "description": "Gestion quotidienne DJOUK EXPRESS",
+  "start_url": "/djouk-express/index.html",
+  "display": "standalone",
+  "background_color": "#0d1117",
+  "theme_color": "#f97316",
+  "icons": [
+    {
+      "src": "data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 192 192'><rect fill='%230d1117' width='192' height='192'/><text x='96' y='120' font-size='80' fill='%23f97316' text-anchor='middle' font-family='monospace' font-weight='bold'>🚛</text></svg>",
+      "sizes": "192x192",
+      "type": "image/svg+xml",
+      "purpose": "any"
+    }
+  ],
+  "scope": "/djouk-express/"
+}
+
